@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AppForge — NL to App Config Compiler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0b0f;
+      --surface: #12141a;
+      --surface2: #1a1d26;
+      --border: #252836;
+      --accent: #6c63ff;
+      --accent2: #00d4aa;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+      --mono: 'JetBrains Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      background: var(--surface);
+    }
+    .logo {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+    .logo span { color: var(--accent); }
+    .badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 1rem; }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+    .status-dot.online { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+    .nav-btn {
+      background: none; border: 1px solid var(--border);
+      color: var(--muted); font-family: var(--sans);
+      font-size: 0.8rem; padding: 6px 14px; border-radius: 6px;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .nav-btn:hover, .nav-btn.active { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Layout ── */
+    .main { display: flex; flex: 1; }
+
+    /* ── Left Panel ── */
+    .left-panel {
+      width: 420px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+    }
+
+    .panel-header {
+      padding: 1.2rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .prompt-area { padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
+
+    textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      padding: 1rem;
+      resize: vertical;
+      min-height: 140px;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    textarea:focus { outline: none; border-color: var(--accent); }
+
+    .generate-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 12px 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .generate-btn:hover:not(:disabled) { background: #7c73ff; transform: translateY(-1px); }
+    .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Pipeline progress */
+    .pipeline-stages { padding: 0 1.5rem 1.5rem; display: flex; flex-direction: column; gap: 6px; }
+    .stage {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      transition: all 0.3s;
+    }
+    .stage.active { border-color: var(--accent); color: var(--text); background: rgba(108,99,255,0.08); }
+    .stage.done { border-color: var(--accent2); color: var(--accent2); }
+    .stage.error { border-color: var(--danger); color: var(--danger); }
+    .stage-icon { font-size: 1rem; min-width: 20px; text-align: center; }
+    .stage-label { flex: 1; }
+    .stage-time { font-size: 0.65rem; }
+
+    /* Example prompts */
+    .examples { padding: 0 1.5rem 1.5rem; }
+    .examples-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 0.8rem; }
+    .example-chip {
+      display: inline-block;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      padding: 4px 10px;
+      margin: 3px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .example-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Validation panel */
+    .validation-panel { padding: 0 1.5rem 1.5rem; }
+    .validation-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 0;
+      font-size: 0.78rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .validation-row:last-child { border-bottom: none; }
+    .layer-name { font-family: var(--mono); color: var(--muted); width: 100px; }
+    .layer-status { font-size: 0.9rem; }
+    .issue-count { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
+
+    /* ── Right Panel ── */
+    .right-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      padding: 0 1.5rem;
+      overflow-x: auto;
+    }
+    .tab {
+      padding: 1rem 1.2rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Output area */
+    .output-area { flex: 1; overflow: auto; padding: 1.5rem; }
+
+    /* Empty state */
+    .empty-state {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      gap: 1rem;
+      text-align: center;
+    }
+    .empty-icon { font-size: 3rem; opacity: 0.3; }
+    .empty-title { font-size: 1.1rem; font-weight: 700; }
+    .empty-sub { font-size: 0.8rem; line-height: 1.6; max-width: 340px; }
+
+    /* JSON output */
+    .json-output {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #a5b4fc;
+    }
+    .json-key { color: #7dd3fc; }
+    .json-str { color: #86efac; }
+    .json-num { color: #fca5a5; }
+    .json-bool { color: #f9a8d4; }
+    .json-null { color: #94a3b8; }
+
+    /* Metrics */
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.2rem;
+    }
+    .metric-val { font-size: 1.8rem; font-weight: 800; color: var(--accent); }
+    .metric-label { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
+    /* Run history */
+    .run-row {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 0.78rem;
+      transition: border-color 0.15s;
+    }
+    .run-row:hover { border-color: var(--accent); }
+    .run-success { color: var(--accent2); }
+    .run-failed { color: var(--danger); }
+    .run-prompt { flex: 1; color: var(--muted); font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .run-meta { color: var(--muted); font-size: 0.68rem; white-space: nowrap; }
+
+    /* Assumptions box */
+    .assumptions-box {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .assumptions-title { color: var(--warn); font-size: 0.75rem; font-weight: 700; margin-bottom: 8px; }
+    .assumption-item { font-size: 0.78rem; color: var(--text); padding: 3px 0; }
+    .assumption-item::before { content: '→ '; color: var(--warn); }
+
+    /* Copy btn */
+    .copy-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      padding: 5px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s;
+      margin-bottom: 1rem;
+    }
+    .copy-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+    /* Loading spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .pulse { animation: pulse 1.5s ease infinite; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">App<span>Forge</span></div>
+  <div class="badge">Compiler</div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText" style="font-size:0.75rem;color:var(--muted)">Checking...</span>
+    <button class="nav-btn active" onclick="showView('generate')">Generate</button>
+    <button class="nav-btn" onclick="showView('metrics')">Metrics</button>
+    <button class="nav-btn" onclick="showView('dataset')">Dataset</button>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Left Panel -->
+  <div class="left-panel">
+    <div class="panel-header">Input Prompt</div>
+
+    <div class="prompt-area">
+      <textarea id="promptInput" placeholder="Describe your app in natural language...
+
+Example: Build a CRM with login, contacts, dashboard, role-based access, and premium plan with payments. Admins can see analytics."></textarea>
+      <button class="generate-btn" id="generateBtn" onclick="runGenerate()">
+        <span id="btnIcon">⚡</span>
+        <span id="btnText">Generate App Config</span>
+      </button>
+    </div>
+
+    <div class="examples">
+      <div class="examples-title">Quick Examples</div>
+      <span class="example-chip" onclick="setPrompt('crm')">CRM</span>
+      <span class="example-chip" onclick="setPrompt('ecom')">E-commerce</span>
+      <span class="example-chip" onclick="setPrompt('pm')">Project Mgmt</span>
+      <span class="example-chip" onclick="setPrompt('lms')">LMS</span>
+      <span class="example-chip" onclick="setPrompt('booking')">Booking</span>
+      <span class="example-chip" onclick="setPrompt('vague')">Vague (edge)</span>
+    </div>
+
+    <div class="panel-header">Pipeline Stages</div>
+    <div class="pipeline-stages" id="pipelineStages">
+      <div class="stage" id="stage-intent">
+        <span class="stage-icon">🔍</span>
+        <span class="stage-label">Intent Extraction</span>
+        <span class="stage-time" id="t-intent"></span>
+      </div>
+      <div class="stage" id="stage-design">
+        <span class="stage-icon">🏗️</span>
+        <span class="stage-label">System Design</span>
+        <span class="stage-time" id="t-design"></span>
+      </div>
+      <div class="stage" id="stage-schemas">
+        <span class="stage-icon">📋</span>
+        <span class="stage-label">Schema Generation</span>
+        <span class="stage-time" id="t-schemas"></span>
+      </div>
+      <div class="stage" id="stage-validate">
+        <span class="stage-icon">✅</span>
+        <span class="stage-label">Validation + Repair</span>
+        <span class="stage-time" id="t-validate"></span>
+      </div>
+    </div>
+
+    <div class="panel-header">Layer Validation</div>
+    <div class="validation-panel" id="validationPanel">
+      <div style="color:var(--muted);font-size:0.75rem;">Run a generation to see results.</div>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel">
+    <div class="tab-bar" id="tabBar">
+      <div class="tab active" onclick="switchTab('output')">Full Output</div>
+      <div class="tab" onclick="switchTab('intent')">Intent</div>
+      <div class="tab" onclick="switchTab('architecture')">Architecture</div>
+      <div class="tab" onclick="switchTab('database')">Database</div>
+      <div class="tab" onclick="switchTab('api')">API</div>
+      <div class="tab" onclick="switchTab('ui')">UI Schema</div>
+      <div class="tab" onclick="switchTab('auth')">Auth</div>
+      <div class="tab" onclick="switchTab('bizlogic')">Business Logic</div>
+    </div>
+
+    <div class="output-area" id="outputArea">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">⚡</div>
+        <div class="empty-title">Ready to compile</div>
+        <div class="empty-sub">Enter a natural language description of your app and AppForge will generate a complete, validated configuration across all layers.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXAMPLES = {
+  crm: 'Build a CRM with login, contacts, dashboard, role-based access, and premium plan with payments. Admins can see analytics.',
+  ecom: 'Create an e-commerce platform with product listings, shopping cart, checkout with Stripe, order tracking, and a seller dashboard.',
+  pm: 'Build a project management SaaS. Users can create workspaces, invite team members, create tasks with deadlines, assign them, and track progress on a kanban board.',
+  lms: 'Create a learning management system where instructors publish video courses, students enroll and track progress, quizzes auto-graded, certificates on completion, and subscription billing.',
+  booking: 'Build an appointment booking system for a clinic. Patients book with doctors, doctors manage schedules, email reminders sent automatically.',
+  vague: 'Make me an app for my business.',
+};
+
+let currentResult = null;
+let currentTab = 'output';
+
+function setPrompt(key) {
+  document.getElementById('promptInput').value = EXAMPLES[key] || '';
+}
+
+function showView(view) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (view === 'metrics') renderMetricsView();
+  else if (view === 'dataset') renderDatasetView();
+  else resetToGenerate();
+}
+
+function resetToGenerate() {
+  if (currentResult) renderResult(currentResult);
+  else document.getElementById('outputArea').innerHTML = '<div class="empty-state" id="emptyState"><div class="empty-icon">⚡</div><div class="empty-title">Ready to compile</div><div class="empty-sub">Enter a natural language description of your app and AppForge will generate a complete, validated configuration.</div></div>';
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  if (currentResult) renderTab(tab, currentResult);
+}
+
+function setStage(id, state, time) {
+  const el = document.getElementById(`stage-${id}`);
+  const tel = document.getElementById(`t-${id}`);
+  if (!el) return;
+  el.className = `stage ${state}`;
+  const icons = { active: '⏳', done: '✅', error: '❌', '': '⭕' };
+  el.querySelector('.stage-icon').textContent = icons[state] || '⭕';
+  if (tel && time) tel.textContent = `${time}ms`;
+}
+
+function resetStages() {
+  ['intent','design','schemas','validate'].forEach(s => {
+    setStage(s, '', '');
+    const tel = document.getElementById(`t-${s}`);
+    if (tel) tel.textContent = '';
+  });
+}
+
+async function runGenerate() {
+  const prompt = document.getElementById('promptInput').value.trim();
+  if (!prompt) return;
+
+  const btn = document.getElementById('generateBtn');
+  const btnText = document.getElementById('btnText');
+  const btnIcon = document.getElementById('btnIcon');
+
+  btn.disabled = true;
+  btnText.textContent = 'Compiling...';
+  btnIcon.innerHTML = '<div class="spinner"></div>';
+  resetStages();
+
+  // Simulate stage progress (real progress comes from server)
+  const stageOrder = ['intent', 'design', 'schemas', 'validate'];
+  let stageIdx = 0;
+  const stageInterval = setInterval(() => {
+    if (stageIdx > 0) setStage(stageOrder[stageIdx - 1], 'done', '');
+    if (stageIdx < stageOrder.length) {
+      setStage(stageOrder[stageIdx], 'active', '');
+      stageIdx++;
+    }
+  }, 1800);
+
+  const startTime = Date.now();
+
+  try {
+    const resp = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+    });
+
+    clearInterval(stageInterval);
+    const data = await resp.json();
+
+    if (!resp.ok || !data.success) throw new Error(data.error || 'Generation failed');
+
+    // Mark all stages done
+    stageOrder.forEach(s => setStage(s, 'done', ''));
+
+    // Populate stage times from metrics
+    const sl = data.result.metrics?.stageLatencies || {};
+    const stageMap = { intent: 'intent_extraction', design: 'system_design', schemas: 'schema_generation', validate: 'refinement' };
+    for (const [s, key] of Object.entries(stageMap)) {
+      if (sl[key]) document.getElementById(`t-${s}`).textContent = `${sl[key]}ms`;
+    }
+
+    currentResult = data.result;
+    renderResult(data.result);
+    renderValidation(data.result);
+
+  } catch (err) {
+    clearInterval(stageInterval);
+    stageOrder.forEach(s => setStage(s, ''));
+    setStage(stageOrder[Math.max(0, stageIdx - 1)], 'error', '');
+    document.getElementById('outputArea').innerHTML = `
+      <div style="color:var(--danger);padding:2rem;font-family:var(--mono);font-size:0.85rem;">
+        ❌ Error: ${escHtml(err.message)}<br><br>
+        <span style="color:var(--muted)">Make sure GROQ_API_KEY is set and the server is running.</span>
+      </div>`;
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = 'Generate App Config';
+    btnIcon.textContent = '⚡';
+  }
+}
+
+function renderResult(result) {
+  renderTab(currentTab, result);
+}
+
+function renderTab(tab, result) {
+  const area = document.getElementById('outputArea');
+  let content = '';
+
+  const assumptions = result.assumptions || [];
+  const assumptionsHtml = assumptions.length ? `
+    <div class="assumptions-box">
+      <div class="assumptions-title">⚠️ Assumptions Made (${assumptions.length})</div>
+      ${assumptions.map(a => `<div class="assumption-item">${escHtml(a)}</div>`).join('')}
+    </div>` : '';
+
+  switch (tab) {
+    case 'output':
+      content = `${assumptionsHtml}<button class="copy-btn" onclick="copyJSON(null)">📋 Copy Full JSON</button>${syntaxHighlight(JSON.stringify(result.output, null, 2))}`;
+      break;
+    case 'intent':
+      content = syntaxHighlight(JSON.stringify(result.stages?.intent, null, 2));
+      break;
+    case 'architecture':
+      content = syntaxHighlight(JSON.stringify(result.stages?.architecture, null, 2));
+      break;
+    case 'database':
+      content = syntaxHighlight(JSON.stringify(result.output?.database, null, 2));
+      break;
+    case 'api':
+      content = syntaxHighlight(JSON.stringify(result.output?.api, null, 2));
+      break;
+    case 'ui':
+      content = syntaxHighlight(JSON.stringify(result.output?.ui, null, 2));
+      break;
+    case 'auth':
+      content = syntaxHighlight(JSON.stringify(result.output?.auth, null, 2));
+      break;
+    case 'bizlogic':
+      content = syntaxHighlight(JSON.stringify(result.output?.businessLogic, null, 2));
+      break;
+  }
+
+  area.innerHTML = `<div class="json-output">${content}</div>`;
+}
+
+function renderValidation(result) {
+  const v = result.stages?.validation;
+  if (!v) return;
+  const panel = document.getElementById('validationPanel');
+  const layers = v.layers || {};
+  const layerLabels = { database: 'Database', api: 'API', ui: 'UI', auth: 'Auth', businessLogic: 'Biz Logic' };
+
+  panel.innerHTML = Object.entries(layerLabels).map(([key, label]) => `
+    <div class="validation-row">
+      <span class="layer-name">${label}</span>
+      <span class="layer-status">${layers[key] ? '✅' : '❌'}</span>
+      ${!layers[key] ? `<span class="issue-count" style="color:var(--danger)">issues</span>` : ''}
+    </div>`).join('') + (v.repairAttempts ? `<div style="color:var(--warn);font-size:0.7rem;margin-top:8px;">🔧 Repaired in ${v.repairAttempts} attempt(s)</div>` : '');
+}
+
+async function renderMetricsView() {
+  const area = document.getElementById('outputArea');
+  area.innerHTML = '<div style="color:var(--muted);padding:2rem;font-family:var(--mono)">Loading metrics...</div>';
+  try {
+    const data = await fetch('/api/metrics').then(r => r.json());
+    const s = data.summary || {};
+    const runs = (data.runs || []).slice(-20).reverse();
+    area.innerHTML = `
+      <div class="metrics-grid">
+        <div class="metric-card"><div class="metric-val">${s.total || 0}</div><div class="metric-label">Total Runs</div></div>
+        <div class="metric-card"><div class="metric-val" style="color:var(--accent2)">${s.successRate || '0%'}</div><div class="metric-label">Success Rate</div></div>
+        <div class="metric-card"><div class="metric-val" style="color:var(--warn)">${s.avgLatencyMs ? (s.avgLatencyMs/1000).toFixed(1)+'s' : '—'}</div><div class="metric-label">Avg Latency</div></div>
+        <div class="metric-card"><div class="metric-val">${s.totalRepairs || 0}</div><div class="metric-label">Total Repairs</div></div>
+        <div class="metric-card"><div class="metric-val" style="color:var(--danger)">${s.failed || 0}</div><div class="metric-label">Failed Runs</div></div>
+        <div class="metric-card"><div class="metric-val" style="color:var(--accent2)">$${data.usage?.estimatedCostUSD || '0.00'}</div><div class="metric-label">Est. API Cost</div></div>
+      </div>
+      <div class="panel-header" style="margin-bottom:1rem">Recent Runs</div>
+      ${runs.length ? runs.map(r => `
+        <div class="run-row">
+          <span class="${r.success ? 'run-success' : 'run-failed'}">${r.success ? '✅' : '❌'}</span>
+          <span class="run-prompt">${escHtml(r.prompt)}</span>
+          <span class="run-meta">${r.latencyMs ? (r.latencyMs/1000).toFixed(1)+'s' : ''} · ${r.repairAttempts ? r.repairAttempts+' repair(s)' : 'no repairs'}</span>
+          <span class="run-meta" style="color:var(--muted)">${new Date(r.timestamp).toLocaleTimeString()}</span>
+        </div>`).join('') : '<div style="color:var(--muted);font-size:0.8rem">No runs yet.</div>'}
+    `;
+  } catch (e) {
+    area.innerHTML = `<div style="color:var(--danger);padding:2rem">${escHtml(e.message)}</div>`;
+  }
+}
+
+async function renderDatasetView() {
+  const area = document.getElementById('outputArea');
+  area.innerHTML = '<div style="color:var(--muted);padding:2rem;font-family:var(--mono)">Loading dataset...</div>';
+  try {
+    const data = await fetch('/api/dataset').then(r => r.json());
+    area.innerHTML = `
+      <div style="margin-bottom:2rem">
+        <div class="panel-header" style="margin-bottom:1rem">🎯 Real Product Prompts (${data.realPrompts.length})</div>
+        ${data.realPrompts.map(p => `
+          <div class="run-row" style="cursor:pointer" onclick="usePrompt(${JSON.stringify(p.prompt).replace(/"/g,'&quot;')})">
+            <span style="background:var(--accent);color:#fff;font-size:0.65rem;padding:2px 8px;border-radius:3px;text-transform:uppercase;font-weight:700">${escHtml(p.category)}</span>
+            <span class="run-prompt">${escHtml(p.prompt)}</span>
+            <span style="color:var(--accent);font-size:0.7rem">Use →</span>
+          </div>`).join('')}
+      </div>
+      <div>
+        <div class="panel-header" style="margin-bottom:1rem">⚠️ Edge Cases (${data.edgeCases.length})</div>
+        ${data.edgeCases.map(p => `
+          <div class="run-row" style="cursor:pointer" onclick="usePrompt(${JSON.stringify(p.prompt).replace(/"/g,'&quot;')})">
+            <span style="background:var(--warn);color:#000;font-size:0.65rem;padding:2px 8px;border-radius:3px;text-transform:uppercase;font-weight:700">${escHtml(p.category)}</span>
+            <span class="run-prompt">${escHtml(p.description)}: ${escHtml(p.prompt)}</span>
+            <span style="color:var(--accent2);font-size:0.7rem">Test →</span>
+          </div>`).join('')}
+      </div>`;
+  } catch(e) {
+    area.innerHTML = `<div style="color:var(--danger);padding:2rem">${escHtml(e.message)}</div>`;
+  }
+}
+
+function usePrompt(prompt) {
+  document.getElementById('promptInput').value = prompt;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn')[0].classList.add('active');
+  resetToGenerate();
+}
+
+function copyJSON(key) {
+  if (!currentResult) return;
+  const data = key ? currentResult.output?.[key] : currentResult.output;
+  navigator.clipboard.writeText(JSON.stringify(data, null, 2)).then(() => {
+    const btn = document.querySelector('.copy-btn');
+    if (btn) { btn.textContent = '✅ Copied!'; setTimeout(() => btn.textContent = '📋 Copy Full JSON', 2000); }
+  });
+}
+
+function syntaxHighlight(json) {
+  if (!json) return '<span style="color:var(--muted)">null</span>';
+  return escHtml(json)
+    .replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:')
+    .replace(/: "([^"]*)"/g, ': <span class="json-str">"$1"</span>')
+    .replace(/: (true|false)/g, ': <span class="json-bool">$1</span>')
+    .replace(/: (null)/g, ': <span class="json-null">$1</span>')
+    .replace(/: (-?\d+\.?\d*)/g, ': <span class="json-num">$1</span>');
+}
+
+function escHtml(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Health check
+async function checkHealth() {
+  try {
+    const data = await fetch('/api/health').then(r => r.json());
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    if (data.hasApiKey) {
+      dot.classList.add('online');
+      txt.textContent = 'Online';
+    } else {
+      txt.textContent = 'No API Key';
+      txt.style.color = 'var(--danger)';
+    }
+  } catch {
+    document.getElementById('statusText').textContent = 'Offline';
+    document.getElementById('statusText').style.color = 'var(--danger)';
+  }
+}
+
+checkHealth();
+</script>
+</body>
+</html>
